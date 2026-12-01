@@ -438,6 +438,8 @@ agra_runs = Table(
     Column("resource_use", JSONB, nullable=False),
     Column("request_data", JSONB, nullable=False),
     Column("trace_data", JSONB, nullable=False),
+    # Phase 8 persistence bridge. Older Phase 7 rows remain valid with NULL.
+    Column("answer_handoff", JSONB),
     CheckConstraint(
         "mode IN ('without_source_verification','with_source_verification')", name="mode"
     ),
@@ -446,3 +448,127 @@ agra_runs = Table(
 )
 Index("ix_agra_runs_created", agra_runs.c.created_at, agra_runs.c.run_id)
 Index("ix_agra_runs_snapshot", agra_runs.c.snapshot_revision, agra_runs.c.created_at)
+
+generated_answers = Table(
+    "generated_answers",
+    metadata,
+    Column("answer_id", Uuid, primary_key=True),
+    Column("idempotency_key", String(64), unique=True),
+    Column("agra_run_id", Uuid, ForeignKey("agra_runs.run_id"), nullable=False),
+    Column(
+        "snapshot_revision", Uuid, ForeignKey("corpus_snapshots.snapshot_revision"), nullable=False
+    ),
+    Column("outcome", String(32), nullable=False),
+    Column("query", Text, nullable=False),
+    Column("answer_text", Text),
+    Column("response_data", JSONB, nullable=False),
+    Column("generation_metadata", JSONB),
+    Column("verifier_metadata", JSONB, nullable=False),
+    Column("grounding_assessment", JSONB, nullable=False),
+    Column("citation_assessment", JSONB, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    UniqueConstraint("agra_run_id", "answer_id"),
+    CheckConstraint(
+        "outcome IN ('ANSWER_RELEASED','ABSTAINED','GENERATION_FAILED',"
+        "'VERIFICATION_FAILED','INVALID_HANDOFF')",
+        name="outcome",
+    ),
+)
+Index("ix_generated_answers_created", generated_answers.c.created_at, generated_answers.c.answer_id)
+Index("ix_generated_answers_run", generated_answers.c.agra_run_id, generated_answers.c.created_at)
+
+answer_claims = Table(
+    "answer_claims",
+    metadata,
+    Column("claim_id", Uuid, primary_key=True),
+    Column("answer_id", Uuid, ForeignKey("generated_answers.answer_id"), nullable=False),
+    Column("claim_key", String(64), nullable=False),
+    Column("claim_data", JSONB, nullable=False),
+    UniqueConstraint("answer_id", "claim_key", name="uq_answer_claims_answer_id"),
+    UniqueConstraint("answer_id", "claim_id", name="uq_answer_claims_answer_claim"),
+)
+answer_evidence = Table(
+    "answer_evidence",
+    metadata,
+    Column("record_id", Uuid, primary_key=True),
+    Column("evidence_id", Uuid, nullable=False),
+    Column("answer_id", Uuid, ForeignKey("generated_answers.answer_id"), nullable=False),
+    Column("snapshot_revision", Uuid, nullable=False),
+    Column("document_id", Uuid, nullable=False),
+    Column("chunk_id", Uuid, nullable=False),
+    Column("source_span_id", Uuid, nullable=False),
+    Column("start_char", BigInteger, nullable=False),
+    Column("end_char", BigInteger, nullable=False),
+    Column("original_start_offset", BigInteger, nullable=False),
+    Column("original_end_offset", BigInteger, nullable=False),
+    Column("graph_evidence_id", Uuid, ForeignKey("graph_relation_evidence.evidence_id")),
+    Column("assertion_id", Uuid),
+    Column("source_group", Uuid),
+    Column("eligibility", String(32), nullable=False),
+    Column("evidence_data", JSONB, nullable=False),
+    ForeignKeyConstraint(
+        ["snapshot_revision", "document_id", "chunk_id"],
+        [
+            "document_chunks.snapshot_revision",
+            "document_chunks.document_id",
+            "document_chunks.chunk_id",
+        ],
+    ),
+    UniqueConstraint("answer_id", "evidence_id"),
+)
+answer_claim_evidence = Table(
+    "answer_claim_evidence",
+    metadata,
+    Column("answer_id", Uuid, ForeignKey("generated_answers.answer_id"), primary_key=True),
+    Column("claim_id", Uuid, ForeignKey("answer_claims.claim_id"), primary_key=True),
+    Column("evidence_id", Uuid, primary_key=True),
+    ForeignKeyConstraint(
+        ["answer_id", "claim_id"], ["answer_claims.answer_id", "answer_claims.claim_id"]
+    ),
+    ForeignKeyConstraint(
+        ["answer_id", "evidence_id"], ["answer_evidence.answer_id", "answer_evidence.evidence_id"]
+    ),
+)
+answer_citations = Table(
+    "answer_citations",
+    metadata,
+    Column("citation_id", Uuid, primary_key=True),
+    Column("answer_id", Uuid, ForeignKey("generated_answers.answer_id"), nullable=False),
+    Column("claim_id", Uuid, ForeignKey("answer_claims.claim_id"), nullable=False),
+    Column("evidence_id", Uuid, nullable=False),
+    Column("citation_data", JSONB, nullable=False),
+    ForeignKeyConstraint(
+        ["answer_id", "claim_id"], ["answer_claims.answer_id", "answer_claims.claim_id"]
+    ),
+    ForeignKeyConstraint(
+        ["answer_id", "evidence_id"], ["answer_evidence.answer_id", "answer_evidence.evidence_id"]
+    ),
+)
+answer_claim_verifications = Table(
+    "answer_claim_verifications",
+    metadata,
+    Column("verification_id", Uuid, primary_key=True),
+    Column("answer_id", Uuid, ForeignKey("generated_answers.answer_id"), nullable=False),
+    Column("claim_id", Uuid, ForeignKey("answer_claims.claim_id"), nullable=False),
+    Column("evidence_id", Uuid, nullable=False),
+    Column("result_data", JSONB, nullable=False),
+    Column("executed_at", DateTime(timezone=True), nullable=False),
+    ForeignKeyConstraint(
+        ["answer_id", "claim_id"], ["answer_claims.answer_id", "answer_claims.claim_id"]
+    ),
+    ForeignKeyConstraint(
+        ["answer_id", "evidence_id"], ["answer_evidence.answer_id", "answer_evidence.evidence_id"]
+    ),
+)
+answer_trace_events = Table(
+    "answer_trace_events",
+    metadata,
+    Column("event_id", Uuid, primary_key=True),
+    Column("answer_id", Uuid, ForeignKey("generated_answers.answer_id"), nullable=False),
+    Column("sequence", BigInteger, nullable=False),
+    Column("event_type", String(64), nullable=False),
+    Column("status", String(32), nullable=False),
+    Column("details", JSONB, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    UniqueConstraint("answer_id", "sequence"),
+)

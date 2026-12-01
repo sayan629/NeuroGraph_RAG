@@ -48,9 +48,32 @@ class AGRAStore:
             "resource_use": trace.final_state.budget.consumed.model_dump(mode="json"),
             "request_data": request.model_dump(mode="json"),
             "trace_data": trace.model_dump(mode="json"),
+            "answer_handoff": self._handoff_envelope(request, response),
         }
         with self.engine.begin() as connection:
             connection.execute(insert(agra_runs).values(**values))
+
+    @staticmethod
+    def _handoff_envelope(request: AGRAExecutionRequest, response: AGRARunResponse) -> dict | None:
+        if response.handoff is None or response.decision.value != "ANSWER":
+            return None
+        if response.decision_stage is None:
+            return None
+        handoff = response.handoff.model_dump(mode="json")
+        result_ids = [str(item.verification_id) for item in response.handoff.verification_results]
+        handoff.pop("verification_results", None)
+        return {
+            "schema_version": "phase7-answer-ready-v1",
+            "run_id": str(response.run_id),
+            "query_id": str(response.query_id) if response.query_id else None,
+            "query": request.query,
+            "snapshot_revision": str(response.snapshot_revision),
+            "mode": response.mode.value,
+            "decision": response.decision.value,
+            "decision_stage": response.decision_stage.value,
+            "handoff": handoff,
+            "verification_result_ids": result_ids,
+        }
 
     def snapshot_available(self, snapshot_revision: UUID) -> bool:
         with self.engine.connect() as connection:
@@ -93,6 +116,12 @@ class AGRAStore:
         if row is None:
             raise AGRARunNotFound(str(run_id))
         return AGRAExecutionRequest.model_validate(row)
+
+    def answer_handoff(self, run_id: UUID) -> dict | None:
+        with self.engine.connect() as connection:
+            return connection.execute(
+                select(agra_runs.c.answer_handoff).where(agra_runs.c.run_id == run_id)
+            ).scalar_one_or_none()
 
     def list(self, *, limit: int, offset: int) -> tuple[list[AGRARunSummary], int]:
         with self.engine.connect() as connection:

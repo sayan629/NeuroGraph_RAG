@@ -1,6 +1,7 @@
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import cast
 from uuid import uuid4
 
 from fastapi import FastAPI, Request, Response
@@ -10,23 +11,33 @@ from sqlalchemy.exc import OperationalError
 from starlette.middleware.base import RequestResponseEndpoint
 
 from app.api.agra import router as agra_router
+from app.api.answers import router as answers_router
 from app.api.graph import router as graph_router
 from app.api.health import router
 from app.api.retrieval import router as retrieval_router
 from app.api.verification import router as verification_router
 from app.core.agra_config import AGRASettings
+from app.core.answer_config import AnswerSettings
 from app.core.config import Settings
 from app.core.graph_config import GraphSettings
 from app.core.logging import configure_logging
 from app.core.retrieval_config import RetrievalSettings
 from app.core.verification_config import VerificationSettings
 from app.db.agra_store import AGRAStore
+from app.db.answer_store import AnswerStore
 from app.db.connections import Connections
 from app.db.document_store import DocumentStore
 from app.db.graph_store import GraphProjectionStore
 from app.db.vector_store import QdrantStore
 from app.db.verification_store import VerificationStore
 from app.services.agra_controller import AGRAControllerService
+from app.services.answer_execution import AnswerExecutionService
+from app.services.answer_generation import (
+    GenerationProvider,
+    OpenAICompatibleGenerationProvider,
+    UnavailableGenerationProvider,
+)
+from app.services.answer_pipeline import AnswerSourceResolver
 from app.services.embeddings import SentenceTransformerEmbeddings
 from app.services.graph import GraphBuildService
 from app.services.graph_queries import GraphQueryService
@@ -53,6 +64,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.verification = None
             app.state.agra_controller = None
             app.state.agra_store = None
+            app.state.answer_service = None
+            app.state.answer_store = None
+            answer_settings = AnswerSettings()
+            app.state.answer_settings = answer_settings
             if connections.engine is not None:
                 document_store = DocumentStore(connections.engine)
                 graph_projection = GraphProjectionStore(
@@ -76,6 +91,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     profile,
                 )
                 app.state.agra_store = AGRAStore(connections.engine)
+                answer_store = AnswerStore(connections.engine)
+                verification_store = VerificationStore(connections.engine)
+                answer_source_resolver = AnswerSourceResolver(connections.engine)
+                provider = (
+                    OpenAICompatibleGenerationProvider(
+                        base_url=answer_settings.base_url or "",
+                        model=answer_settings.model or "",
+                        api_key=answer_settings.api_key,
+                    )
+                    if answer_settings.provider_available
+                    else UnavailableGenerationProvider()
+                )
+                configured_provider = cast(GenerationProvider, provider)
+                app.state.answer_store = answer_store
+                app.state.answer_service = AnswerExecutionService(
+                    agra_store=app.state.agra_store,
+                    answer_store=answer_store,
+                    verification_store=verification_store,
+                    source_resolver=answer_source_resolver,
+                    provider=configured_provider,
+                    settings=answer_settings,
+                )
+                app.state.answer_provider = provider
                 try:
                     app.state.verification = VerificationService(
                         VerificationStore(connections.engine),
@@ -99,6 +137,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             verification = getattr(app.state, "verification", None)
             if verification is not None:
                 verification.close()
+            answer_provider = getattr(app.state, "answer_provider", None)
+            if answer_provider is not None and hasattr(answer_provider, "close"):
+                answer_provider.close()
             connections.close()
 
     app = FastAPI(title="NeuroGraph-RAG API", version="0.1.0", lifespan=lifespan)
@@ -153,6 +194,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(graph_router)
     app.include_router(verification_router)
     app.include_router(agra_router)
+    app.include_router(answers_router)
     return app
 
 
