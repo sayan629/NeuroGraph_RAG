@@ -4,6 +4,9 @@ from uuid import uuid4
 
 import httpx
 import pytest
+from neo4j import GraphDatabase
+from sqlalchemy import create_engine, func, select, text
+
 from app.core.config import Settings
 from app.core.graph_config import GraphSettings
 from app.db.document_store import DocumentStore
@@ -19,8 +22,6 @@ from app.services.documents import extract_document
 from app.services.graph import GraphBuildService
 from app.services.graph_extraction import RelationRule
 from app.services.graph_queries import GraphQueryService
-from neo4j import GraphDatabase
-from sqlalchemy import create_engine, func, select, text
 
 pytestmark = pytest.mark.anyio
 
@@ -31,9 +32,7 @@ def anyio_backend():
 
 
 @pytest.mark.skipif(
-    not Settings().database_url
-    or not Settings().neo4j_uri
-    or not Settings().neo4j_password,
+    not Settings().database_url or not Settings().neo4j_uri or not Settings().neo4j_password,
     reason="requires local PostgreSQL and Neo4j services",
 )
 async def test_snapshot_graph_build_projection_evidence_and_withdrawal():
@@ -92,16 +91,12 @@ async def test_snapshot_graph_build_projection_evidence_and_withdrawal():
                         original.encode(),
                     )
                 ],
-                ChunkingConfig(
-                    size=800, minimum=100, maximum=800, overlap=0, mode="fixed"
-                ),
+                ChunkingConfig(size=800, minimum=100, maximum=800, overlap=0, mode="fixed"),
             )[0]
             snapshot_id, document_id = summary.snapshot_revision, summary.document_id
 
             transport = httpx.ASGITransport(app=app)
-            async with httpx.AsyncClient(
-                transport=transport, base_url="http://test"
-            ) as client:
+            async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
                 graph_health = await client.get("/api/v1/graph/health")
                 assert graph_health.status_code == 200
                 assert graph_health.json() == {"status": "healthy"}
@@ -129,13 +124,9 @@ async def test_snapshot_graph_build_projection_evidence_and_withdrawal():
                     )
                 ).json()
                 alice = next(
-                    entity
-                    for entity in entities
-                    if entity["canonical_name"] == "Alice Smith"
+                    entity for entity in entities if entity["canonical_name"] == "Alice Smith"
                 )
-                mentions = await client.get(
-                    f"/api/v1/graph/entities/{alice['entity_id']}/mentions"
-                )
+                mentions = await client.get(f"/api/v1/graph/entities/{alice['entity_id']}/mentions")
                 assert mentions.status_code == 200
                 assert len(mentions.json()) == 3
                 relations_response = await client.get(
@@ -149,14 +140,10 @@ async def test_snapshot_graph_build_projection_evidence_and_withdrawal():
                     "negative",
                 }
                 positive = next(
-                    item
-                    for item in relations
-                    if item["qualifiers"]["polarity"] == "positive"
+                    item for item in relations if item["qualifiers"]["polarity"] == "positive"
                 )
                 assert len(positive["evidence"]) == 2
-                assert all(
-                    "Alice Smith" in item["exact_text"] for item in positive["evidence"]
-                )
+                assert all("Alice Smith" in item["exact_text"] for item in positive["evidence"])
                 relation_detail = await client.get(
                     f"/api/v1/graph/relations/{positive['assertion_id']}"
                 )
