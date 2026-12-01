@@ -1,0 +1,8 @@
+[retrieval]
+api_url = "http://127.0.0.1:8000"
+dataset = "replace-with-versioned-dataset"
+snapshot_revision = "replace-with-published-snapshot-uuid"
+method = "hybrid"
+top_k = 10
+seed = 42
+relevance_field = "chunk_id"

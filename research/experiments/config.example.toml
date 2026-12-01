@@ -1,0 +1,5 @@
+[experiment]
+name = "phase-3-smoke"
+seed = 42
+tracking_enabled = false
+results_dir = "research/experiments/results"

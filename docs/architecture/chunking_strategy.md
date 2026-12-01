@@ -1,0 +1,7 @@
+# Chunking strategy
+
+`RETRIEVAL_CHUNKING__MODE` selects fixed windows or structural boundary heuristics. Both modes split on PDF page and Markdown heading section boundaries. Structural mode prefers paragraph, newline, sentence punctuation and then whitespace boundaries within the allowed window. The Markdown scanner recognizes ATX headings outside fenced code blocks. These rules provide structural segmentation without embeddings or a language-specific sentence model.
+
+Defaults are 800 normalized code points per target window, 120 overlap, 160 minimum and 1,000 maximum. Require overlap < minimum <= size <= maximum. The minimum is a boundary-selection target. A short final or structural section may be emitted below it. The maximum is a hard per-chunk limit. Whitespace-only windows are skipped. The current chunker emits one source fragment per chunk and the data contract supports multiple fragments. Token counts remain null until measured with a specific tokenizer.
+
+Normalization converts CRLF/CR to LF and applies NFC. A per-grapheme map from normalized code points to original intervals preserves the original source excerpt even when lengths differ. Repeated text is anchored by position. Chunk-local offsets refer to the normalized chunk and document offsets refer to normalized document text. PDF and Markdown section boundaries are retained. [Provenance model](provenance_model.md)

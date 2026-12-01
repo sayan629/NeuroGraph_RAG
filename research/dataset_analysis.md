@@ -1,0 +1,21 @@
+# Dataset analysis
+
+Sources accessed 2026-11-30. Split counts below refer to the original configurations shown. Verify row counts and hashes again when freezing releases, and record source snapshots and dataset terms separately from code licenses.
+
+| Dataset | Size and format | Evidence and evaluation | License and access | Advantages, limitations and study role |
+|---|---|---|---|---|
+| HotpotQA | 105,257 questions, split 90,447 train / 7,405 dev / 7,405 test. JSON with question, answer, context and supporting facts on labeled splits | Article title and sentence index support. Use official answer and supporting-fact EM/F1 and joint scores. Separate distractor from fullwiki | Dataset and released processed Wikipedia CC BY-SA 4.0. Public train/dev downloads. Use official mechanism for hidden test labels | Natural bridge and comparison questions and an official open-corpus setup. Shortcut and same-article leakage risks. Main external evaluation |
+| 2WikiMultiHopQA | 192,606 questions, split 167,454 / 12,576 / 12,576. JSON with question, answer, context, support and evidence triples on labeled data | Sentence support and relational triples. Use official scorer for answer, supporting facts, evidence and joint metrics with edition-specific mappings | Official repo Apache-2.0. Data via author release link. Confirm archive and source text terms before redistribution | Best fit for relation-to-span audit and reasoning-step assessment. Templates and Wikidata-derived labels can invite leakage. Use supplied context track first |
+| MuSiQue | MuSiQue-Ans has 24,814 questions, split 19,938 / 2,417 / 2,459. MuSiQue-Full adds paired unanswerable cases for 49,628 instances in the paper, split 39,876 / 4,834 / 4,918. JSONL with paragraphs, support flags, answer aliases, answerability and decomposition where available | Paragraphs and constituent reasoning steps. Use official answer and support F1 and Full answerability measures. Compare supported hop sets and risk–coverage | Authors distribute dataset under CC BY 4.0 with download instructions and evaluation code. Check availability of test labels for chosen release | Connected two- to four-hop reasoning and contrast questions. Curated pool differs from open corpus. Develop on Ans and use Full for selectivity |
+| Bamboogle | 125 hand-authored two-hop questions. Author release links to tabular question-answer data | Answers with limited standardized support supervision. Use normalized EM/F1 and manually audited sources if needed | Author dataset page states MIT. Public release link | Optional transfer probe. Small sample and missing comparable hop labels limit inference |
+
+## Primary papers and releases
+
+- HotpotQA, Yang et al. [Paper](https://aclanthology.org/D18-1259/) · [Official dataset website](https://hotpotqa.github.io/) · [Official code and scoring](https://github.com/hotpotqa/hotpot)
+- 2WikiMultiHopQA, Ho et al. [Paper](https://aclanthology.org/2020.coling-main.580/) · [Author repository and scorer](https://github.com/Alab-NII/2wikimultihop) · [Repository license](https://github.com/Alab-NII/2wikimultihop/blob/main/LICENSE)
+- MuSiQue, Trivedi et al. [Paper and split counts](https://aclanthology.org/2022.tacl-1.31.pdf) · [Author repository and scorer](https://github.com/StonyBrookNLP/musique)
+- Bamboogle, Press et al. [Paper](https://aclanthology.org/2023.findings-emnlp.378/) · [Author release and license](https://github.com/ofirpress/self-ask/blob/main/datasets/bamboogle.md)
+
+## Experimental use
+
+Run the official native candidate settings for diagnosis. All eligible arms receive the same pool per question, without support flags, ranking derived from labels, decomposition or answer candidates extracted from labels. Use HotpotQA fullwiki as the principal open-corpus robustness track. Any shared pooled corpus created for 2Wiki or MuSiQue is a separately named derived task with a documented coverage audit, construction rules and eligible query set. Avoid indexing QA records or gold relation evidence. MuSiQue-Full answerability is defined relative to its supplied context, so preserve that pool for the abstention experiment. If official hidden test scoring is unavailable, designate an untouched, disjoint evaluation subset and report the resulting protocol explicitly.

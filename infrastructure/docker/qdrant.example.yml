@@ -1,0 +1,6 @@
+# Bind these values to a frozen encoder before provisioning.
+collection:
+  name: null
+  vector_size: null
+  distance: null
+  payload_fields: [document_id, chunk_id, snapshot_revision, source_group]

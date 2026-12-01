@@ -1,0 +1,7 @@
+# Phase 4 provenance contract
+
+The [finalized model](document_provenance_model.md) governs persistence. The authoritative document revision is the composite snapshot and document key. The authoritative chunk key adds the chunk ID. In the retrieval response, document_version_id and source_span_id are derived UUIDs for convenience, not additional keys. Qdrant point IDs identify embeddings of a chunk in a particular snapshot and encoder configuration. The dense result and hybrid results with a dense match expose this ID as embedding_id. Sparse results leave it null.
+
+Original offsets reference the concatenation of extractor outputs, without inserted separators. They are Unicode code-point indices and are neither positions in the original file bytes nor PDF glyph coordinates. Each source fragment records its PDF page where available. Normalized references use chunk-local half-open offsets and resolve to canonical text in PostgreSQL. A chunk cut inside a normalized grapheme maps to the smallest complete original grapheme covering that cut. Original excerpts can therefore include extra code points at an endpoint. Separate source fragments can be carried in the result.
+
+Phase 4 publishes upload batches as separate immutable snapshots. Queries explicitly select a snapshot. Deletion withdraws a logical document from online evidence eligibility while preserving published source text and past citation resolution. Physical retention is a separate operation. The pre-implementation conflicts are tracked in the [Phase 4 preflight](phase_4_preflight.md).
