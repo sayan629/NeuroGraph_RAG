@@ -1,5 +1,6 @@
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
@@ -14,6 +15,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    false,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
@@ -263,6 +265,142 @@ graph_projection_outbox = Table(
     Column("last_error", String(128)),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("completed_at", DateTime(timezone=True)),
+)
+verification_runs = Table(
+    "verification_runs",
+    metadata,
+    Column("run_id", Uuid, primary_key=True),
+    Column("batch_id", Uuid),
+    Column("assertion_id", Uuid, nullable=False),
+    Column("snapshot_revision", Uuid, nullable=False),
+    Column("idempotency_key", String(128), unique=True),
+    Column("request_digest", String(64), nullable=False),
+    Column("scope", String(16), nullable=False),
+    Column("status", String(16), nullable=False),
+    Column("verifier_name", String(128), nullable=False),
+    Column("verifier_version", String(64), nullable=False),
+    Column("model_name", String(256)),
+    Column("model_version", String(128)),
+    Column("configuration_version", String(64), nullable=False),
+    Column("configuration_digest", String(64), nullable=False),
+    Column("configuration", JSONB, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("started_at", DateTime(timezone=True)),
+    Column("completed_at", DateTime(timezone=True)),
+    Column("error_code", String(128)),
+    Column("error_message", String(1000)),
+    ForeignKeyConstraint(
+        ["assertion_id", "snapshot_revision"],
+        ["graph_relation_assertions.assertion_id", "graph_relation_assertions.snapshot_revision"],
+    ),
+    CheckConstraint("scope IN ('evidence','relation')", name="scope"),
+    CheckConstraint(
+        "status IN ('accepted','running','completed','partial','failed')", name="status"
+    ),
+)
+verification_run_events = Table(
+    "verification_run_events",
+    metadata,
+    Column("event_id", Uuid, primary_key=True),
+    Column("run_id", Uuid, ForeignKey("verification_runs.run_id"), nullable=False),
+    Column("event_type", String(24), nullable=False),
+    Column("payload", JSONB, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+verification_results = Table(
+    "verification_results",
+    metadata,
+    Column("verification_id", Uuid, primary_key=True),
+    Column("run_id", Uuid, ForeignKey("verification_runs.run_id"), nullable=False),
+    Column("assertion_id", Uuid, nullable=False),
+    Column("evidence_id", Uuid, ForeignKey("graph_relation_evidence.evidence_id"), nullable=False),
+    Column("snapshot_revision", Uuid, nullable=False),
+    Column("document_id", Uuid, nullable=False),
+    Column("chunk_id", Uuid, nullable=False),
+    Column("source_span_id", Uuid, nullable=False),
+    Column("start_char", BigInteger, nullable=False),
+    Column("end_char", BigInteger, nullable=False),
+    Column("original_start_offset", BigInteger, nullable=False),
+    Column("original_end_offset", BigInteger, nullable=False),
+    Column("exact_source_text", Text),
+    Column("surrounding_context", Text),
+    Column("source_status", String(16), nullable=False),
+    Column("subject", String(512), nullable=False),
+    Column("predicate", String(128), nullable=False),
+    Column("object_name", String(512), nullable=False),
+    Column("classification", String(24), nullable=False),
+    Column("support_kind", String(32), nullable=False),
+    Column("explanation", String(2000), nullable=False),
+    Column("method_name", String(128), nullable=False),
+    Column("method_version", String(64), nullable=False),
+    Column("model_name", String(256)),
+    Column("model_version", String(128)),
+    Column("configuration_version", String(64), nullable=False),
+    Column("configuration_digest", String(64), nullable=False),
+    Column("score", Float),
+    Column("score_is_calibrated", Boolean, nullable=False, server_default=false()),
+    Column("executed_at", DateTime(timezone=True), nullable=False),
+    Column("latency_ms", BigInteger, nullable=False),
+    Column("retryable", Boolean, nullable=False, server_default=false()),
+    Column("error_code", String(128)),
+    Column("error_message", String(1000)),
+    ForeignKeyConstraint(
+        ["assertion_id", "snapshot_revision"],
+        ["graph_relation_assertions.assertion_id", "graph_relation_assertions.snapshot_revision"],
+    ),
+    ForeignKeyConstraint(
+        ["snapshot_revision", "document_id", "chunk_id"],
+        [
+            "document_chunks.snapshot_revision",
+            "document_chunks.document_id",
+            "document_chunks.chunk_id",
+        ],
+    ),
+    UniqueConstraint("run_id", "evidence_id"),
+    CheckConstraint("start_char >= 0 AND end_char > start_char", name="normalized_interval"),
+    CheckConstraint(
+        "original_start_offset >= 0 AND original_end_offset > original_start_offset",
+        name="original_interval",
+    ),
+    CheckConstraint(
+        "classification IN ('SUPPORTED','CONTRADICTED','INSUFFICIENT','UNCERTAIN',"
+        "'SOURCE_UNAVAILABLE')",
+        name="classification",
+    ),
+    CheckConstraint("source_status IN ('active','withdrawn','unavailable')", name="source_status"),
+)
+relation_verification_assessments = Table(
+    "relation_verification_assessments",
+    metadata,
+    Column("assessment_id", Uuid, primary_key=True),
+    Column("run_id", Uuid, ForeignKey("verification_runs.run_id"), nullable=False, unique=True),
+    Column("assertion_id", Uuid, nullable=False),
+    Column("snapshot_revision", Uuid, nullable=False),
+    Column("classification", String(24), nullable=False),
+    Column("verification_ids", JSONB, nullable=False),
+    Column("assessment", JSONB, nullable=False),
+    Column("component_features", JSONB, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    ForeignKeyConstraint(
+        ["assertion_id", "snapshot_revision"],
+        ["graph_relation_assertions.assertion_id", "graph_relation_assertions.snapshot_revision"],
+    ),
+    CheckConstraint(
+        "classification IN ('SUPPORTED','CONTRADICTED','INSUFFICIENT','UNCERTAIN',"
+        "'SOURCE_UNAVAILABLE','MIXED')",
+        name="classification",
+    ),
+)
+Index(
+    "ix_verification_results_assertion_time",
+    verification_results.c.assertion_id,
+    verification_results.c.executed_at,
+)
+Index(
+    "ix_verification_results_source",
+    verification_results.c.snapshot_revision,
+    verification_results.c.document_id,
+    verification_results.c.chunk_id,
 )
 Index(
     "ix_graph_entity_mentions_source",

@@ -1,0 +1,28 @@
+[dataset]
+annotations = "research/experiments/verification_annotations.jsonl"
+split = "test"
+group_by = ["source_group", "snapshot_revision"]
+require_adjudicated = true
+
+[labels]
+classifiable = ["SUPPORTED", "CONTRADICTED", "INSUFFICIENT", "UNCERTAIN"]
+source_unavailable_track = "separate"
+
+[verifier]
+name = "deterministic-lexical"
+version = "1"
+configuration_version = "lexical-v1"
+max_source_characters = 8192
+context_window_characters = 128
+
+[metrics]
+classification = ["accuracy", "precision", "recall", "f1", "macro_f1", "confusion_matrix"]
+contradiction_detection = ["precision", "recall"]
+uncertainty = ["precision", "recall"]
+source_resolution = ["source_span_validity_rate"]
+operations = ["latency_ms", "cost_when_measured"]
+calibration = ["brier_score", "expected_calibration_error"]
+
+[reproducibility]
+seed = 0
+report_synthetic_results = false

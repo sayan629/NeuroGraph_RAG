@@ -56,3 +56,7 @@ apps/api/.venv/Scripts/alembic.exe -c apps/api/alembic.ini upgrade head
 ```
 
 The built-in extractor is a deterministic local rule baseline. Entity type patterns and explicit relation patterns are configurable through `GRAPH_ENTITY_TYPE_PATTERNS` and `GRAPH_RELATION_RULES` in `.env`; no paid model is required. Read the [Phase 5 design](docs/architecture/phase_5_graph_design.md), [graph schema](docs/architecture/graph_schema.md), [provenance](docs/architecture/graph_provenance.md), and [API guide](docs/architecture/graph_api.md). The current validation report is [Phase 5 validation](docs/architecture/phase_5_validation.md).
+
+# Phase 6 source verification
+
+Phase 6 resolves every relation evidence reference against the original extracted text in PostgreSQL and records independent passage results plus relation-level evidence assessments. The deterministic lexical verifier requires an explicit relation cue, records uncertain or unavailable evidence separately, and does not claim calibrated probability or factual truth. Apply the latest Alembic migration before using verification routes. Read the [verification design](docs/architecture/phase_6_verification_design.md), [source resolution](docs/architecture/source_resolution.md), [verification API](docs/architecture/verification_api.md), and [experiment protocol](research/verification_experiment_protocol.md).

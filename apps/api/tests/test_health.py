@@ -63,3 +63,13 @@ async def test_probe_failure_does_not_disclose_error(api):
     assert response.status_code == 503
     assert response.json()["reason"] == "connection_failed"
     assert "private backend detail" not in response.text
+
+
+async def test_verification_health_reports_missing_database(api):
+    _, client = api
+    response = await client.get("/api/v1/verification/health")
+    assert response.status_code == 200
+    assert response.json() == {"service": "verification", "status": "unavailable"}
+
+    config = await client.get("/api/v1/verification/config")
+    assert config.status_code == 503

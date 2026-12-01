@@ -12,18 +12,23 @@ from starlette.middleware.base import RequestResponseEndpoint
 from app.api.graph import router as graph_router
 from app.api.health import router
 from app.api.retrieval import router as retrieval_router
+from app.api.verification import router as verification_router
 from app.core.config import Settings
 from app.core.graph_config import GraphSettings
 from app.core.logging import configure_logging
 from app.core.retrieval_config import RetrievalSettings
+from app.core.verification_config import VerificationSettings
 from app.db.connections import Connections
 from app.db.document_store import DocumentStore
 from app.db.graph_store import GraphProjectionStore
 from app.db.vector_store import QdrantStore
+from app.db.verification_store import VerificationStore
 from app.services.embeddings import SentenceTransformerEmbeddings
 from app.services.graph import GraphBuildService
 from app.services.graph_queries import GraphQueryService
 from app.services.retrieval import RetrievalService
+from app.services.source_resolution import CanonicalSourceResolver
+from app.services.verification import VerificationService, VerificationUnavailable
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +46,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.retrieval = None
             app.state.graph_builder = None
             app.state.graph_queries = None
+            app.state.verification = None
             if connections.engine is not None:
                 document_store = DocumentStore(connections.engine)
                 graph_projection = GraphProjectionStore(
@@ -63,9 +69,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     SentenceTransformerEmbeddings(profile.embedding),
                     profile,
                 )
+                try:
+                    app.state.verification = VerificationService(
+                        VerificationStore(connections.engine),
+                        CanonicalSourceResolver(connections.engine),
+                        VerificationSettings(),
+                    )
+                except VerificationUnavailable as exc:
+                    logger.error(
+                        "verification_service_unavailable",
+                        extra={"error_type": type(exc).__name__},
+                    )
             logger.info("api_started")
             yield
         finally:
+            verification = getattr(app.state, "verification", None)
+            if verification is not None:
+                verification.close()
             connections.close()
 
     app = FastAPI(title="NeuroGraph-RAG API", version="0.1.0", lifespan=lifespan)
@@ -73,7 +93,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         CORSMiddleware,
         allow_origins=config.cors_origins,
         allow_methods=["GET", "POST", "DELETE"],
-        allow_headers=["Accept", "Content-Type"],
+        allow_headers=["Accept", "Content-Type", "Idempotency-Key"],
         expose_headers=["X-Request-ID"],
     )
 
@@ -118,6 +138,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(router, prefix="/api/v1")
     app.include_router(retrieval_router)
     app.include_router(graph_router)
+    app.include_router(verification_router)
     return app
 
 
