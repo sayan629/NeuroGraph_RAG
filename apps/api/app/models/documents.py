@@ -420,3 +420,29 @@ Index(
     graph_relation_evidence.c.document_id,
     graph_relation_evidence.c.chunk_id,
 )
+agra_runs = Table(
+    "agra_runs",
+    metadata,
+    Column("run_id", Uuid, primary_key=True),
+    Column("query_id", Uuid),
+    Column(
+        "snapshot_revision", Uuid, ForeignKey("corpus_snapshots.snapshot_revision"), nullable=False
+    ),
+    Column("mode", String(40), nullable=False),
+    Column("status", String(16), nullable=False),
+    Column("decision", String(16), nullable=False),
+    Column("policy_version", String(64), nullable=False),
+    Column("configuration_version", String(64), nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("elapsed_ms", BigInteger, nullable=False),
+    Column("resource_use", JSONB, nullable=False),
+    Column("request_data", JSONB, nullable=False),
+    Column("trace_data", JSONB, nullable=False),
+    CheckConstraint(
+        "mode IN ('without_source_verification','with_source_verification')", name="mode"
+    ),
+    CheckConstraint("status IN ('completed','partial','failed')", name="status"),
+    CheckConstraint("decision IN ('ANSWER','ABSTAIN')", name="decision"),
+)
+Index("ix_agra_runs_created", agra_runs.c.created_at, agra_runs.c.run_id)
+Index("ix_agra_runs_snapshot", agra_runs.c.snapshot_revision, agra_runs.c.created_at)

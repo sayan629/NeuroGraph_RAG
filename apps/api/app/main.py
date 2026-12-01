@@ -9,20 +9,24 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError
 from starlette.middleware.base import RequestResponseEndpoint
 
+from app.api.agra import router as agra_router
 from app.api.graph import router as graph_router
 from app.api.health import router
 from app.api.retrieval import router as retrieval_router
 from app.api.verification import router as verification_router
+from app.core.agra_config import AGRASettings
 from app.core.config import Settings
 from app.core.graph_config import GraphSettings
 from app.core.logging import configure_logging
 from app.core.retrieval_config import RetrievalSettings
 from app.core.verification_config import VerificationSettings
+from app.db.agra_store import AGRAStore
 from app.db.connections import Connections
 from app.db.document_store import DocumentStore
 from app.db.graph_store import GraphProjectionStore
 from app.db.vector_store import QdrantStore
 from app.db.verification_store import VerificationStore
+from app.services.agra_controller import AGRAControllerService
 from app.services.embeddings import SentenceTransformerEmbeddings
 from app.services.graph import GraphBuildService
 from app.services.graph_queries import GraphQueryService
@@ -47,6 +51,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.graph_builder = None
             app.state.graph_queries = None
             app.state.verification = None
+            app.state.agra_controller = None
+            app.state.agra_store = None
             if connections.engine is not None:
                 document_store = DocumentStore(connections.engine)
                 graph_projection = GraphProjectionStore(
@@ -69,6 +75,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     SentenceTransformerEmbeddings(profile.embedding),
                     profile,
                 )
+                app.state.agra_store = AGRAStore(connections.engine)
                 try:
                     app.state.verification = VerificationService(
                         VerificationStore(connections.engine),
@@ -80,6 +87,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         "verification_service_unavailable",
                         extra={"error_type": type(exc).__name__},
                     )
+                app.state.agra_controller = AGRAControllerService(
+                    settings=AGRASettings(),
+                    retrieval=app.state.retrieval,
+                    graph=app.state.graph_queries,
+                    verification=app.state.verification,
+                )
             logger.info("api_started")
             yield
         finally:
@@ -139,6 +152,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(retrieval_router)
     app.include_router(graph_router)
     app.include_router(verification_router)
+    app.include_router(agra_router)
     return app
 
 

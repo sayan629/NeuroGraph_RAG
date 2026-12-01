@@ -1,0 +1,32 @@
+{
+  "experiment_id": "replace-with-unique-id",
+  "status": "not_executed",
+  "dataset": {
+    "name": "",
+    "version": "",
+    "snapshot_revision": "",
+    "annotation_version": ""
+  },
+  "policy": {
+    "name": "agra-rule-based",
+    "version": "reference-v1",
+    "configuration_version": "agra-v1"
+  },
+  "pairing": {
+    "same_examples": true,
+    "same_budget": true,
+    "candidate_stream_digest": null,
+    "candidate_streams_identical": false
+  },
+  "environment": {
+    "python": "3.12",
+    "repository_commit": null,
+    "operating_system": ""
+  },
+  "run_ids": {
+    "mode_a": [],
+    "mode_b": []
+  },
+  "metrics": {},
+  "limitations": []
+}

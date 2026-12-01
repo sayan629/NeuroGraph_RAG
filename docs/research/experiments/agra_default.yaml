@@ -1,0 +1,43 @@
+experiment_name: agra-source-span-ablation
+experiment_version: 1
+status: template_not_executed
+dataset:
+  supported_adapters:
+    - musique
+    - 2wikimultihopqa
+    - hotpotqa_fullwiki
+  dataset_version: null
+  snapshot_revision: null
+  annotation_version: null
+pairing:
+  require_identical_candidate_stream: true
+  require_same_snapshot: true
+  require_same_budget: true
+controllers:
+  - without_source_verification
+  - with_source_verification
+policy:
+  name: agra-rule-based
+  version: reference-v1
+budget:
+  max_iterations: 8
+  max_dense_calls: 2
+  max_sparse_calls: 2
+  max_hybrid_calls: 2
+  max_graph_expansions: 3
+  max_verification_calls: 10
+  max_graph_depth: 2
+  max_results_per_action: 20
+metrics:
+  - answer_ready_rate
+  - abstention_rate
+  - premature_stopping_rate
+  - relation_support_coverage
+  - source_span_verification_coverage
+  - contradiction_exposure
+  - retrieval_calls
+  - graph_expansions
+  - verification_calls
+  - elapsed_ms
+  - tokens_when_measured
+results: []
