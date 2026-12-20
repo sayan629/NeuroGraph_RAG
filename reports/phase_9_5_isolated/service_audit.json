@@ -1,0 +1,27 @@
+{
+  "neo4j": {
+    "nodes_after_withdrawal": 0,
+    "version": "5.26.34"
+  },
+  "postgres": {
+    "chunks_retained": 436,
+    "documents_withdrawn": 391,
+    "graph_outbox_completed": 391,
+    "graph_outbox_pending": 0,
+    "graph_outbox_total": 391,
+    "job_status": "withdrawn",
+    "jobs": 1,
+    "paragraph_map": 391,
+    "published_at": "None",
+    "revisions_retained": 391,
+    "version": "PostgreSQL 17.12 on x86_64-pc-linux-musl"
+  },
+  "qdrant": {
+    "collections": [
+      "neurograph_chunks_8d72014859c02fa665404531ee5697b824a31ec044d747cd4b1ce6f6dca24031"
+    ],
+    "count_after_withdrawal": 0,
+    "distance": "Cosine",
+    "vector_dimension": 384
+  }
+}

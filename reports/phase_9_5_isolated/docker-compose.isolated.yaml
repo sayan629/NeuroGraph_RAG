@@ -1,0 +1,52 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: "no"
+    environment:
+      POSTGRES_USER: ${TEST_PG_USER:?}
+      POSTGRES_PASSWORD: ${TEST_PG_PASSWORD:?}
+      POSTGRES_DB: ${TEST_PG_DB:?}
+    ports:
+      - "127.0.0.1:15432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    mem_limit: 512m
+  qdrant:
+    image: qdrant/qdrant:v1.17.0
+    restart: "no"
+    environment:
+      QDRANT__SERVICE__API_KEY: ${TEST_QDRANT_KEY:?}
+    ports:
+      - "127.0.0.1:16333:6333"
+    volumes:
+      - qdrantdata:/qdrant/storage
+    mem_limit: 768m
+  neo4j:
+    image: neo4j:5.26-community
+    restart: "no"
+    environment:
+      NEO4J_AUTH: neo4j/${TEST_NEO4J_PASSWORD:?}
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 256m
+    ports:
+      - "127.0.0.1:17474:7474"
+      - "127.0.0.1:17687:7687"
+    volumes:
+      - neo4jdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -a bolt://localhost:7687 -u neo4j -p \"$${NEO4J_AUTH#*/}\" 'RETURN 1' >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    mem_limit: 1g
+volumes:
+  pgdata:
+  qdrantdata:
+  neo4jdata:

@@ -18,4 +18,5 @@ htmlcov/
 mlruns/
 research/experiments/results/
 research/datasets/raw/
+data/benchmarks/musique/
 *.log

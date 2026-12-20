@@ -1,0 +1,33 @@
+{
+  "cohort": "musique-ans-v1-0-dev-smoke20",
+  "counts": {
+    "chunks": 436,
+    "confirmation_digest": "7088845cc9971c9442e99565d301608e464d8eff2a114f4883847375bde54892",
+    "neo4j_nodes_before_withdrawal": 0,
+    "occurrences": 400,
+    "paragraphs": 391,
+    "postgres_chunks": 436,
+    "postgres_documents": 391,
+    "postgres_revisions": 391,
+    "qdrant_dimension": 384,
+    "qdrant_points_before_withdrawal": 436,
+    "source_sha256": "15fa63794d18a94ce12411aca6e2327e65b6e83b0b1490efab3f1962e48abf3b",
+    "synthetic_fixture_citations_resolved_after_withdrawal": 1,
+    "synthetic_fixture_graph_nodes": 0
+  },
+  "status": "passed",
+  "tests": {
+    "cohort_status": "vectors_ready before withdrawal; withdrawn after explicit test withdrawal",
+    "duplicate_retry_and_concurrent_cohort_conflict": "passed",
+    "historical_citation_after_withdrawal_synthetic_fixture": "passed",
+    "migration_0009_and_constraints": "passed",
+    "neo4j_initial_empty": "passed",
+    "occurrence_mapping_and_audit_label_isolation": "passed",
+    "postgres_batch_rollback": "passed",
+    "postgres_exact_source_and_offset_roundtrip": "passed",
+    "postgres_recovery_and_staging": "passed",
+    "qdrant_partial_index_failure": "passed",
+    "qdrant_payload_dimensions_retry_and_isolation": "passed",
+    "withdrawal_idempotency_vector_cleanup_graph_outbox_history": "passed"
+  }
+}

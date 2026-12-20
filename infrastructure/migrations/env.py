@@ -3,6 +3,7 @@ from sqlalchemy import create_engine, pool
 from sqlalchemy.engine import make_url
 
 from app.core.config import Settings
+from app.models import dataset_imports  # noqa: F401
 from app.models.documents import metadata
 
 database_url = Settings().database_url

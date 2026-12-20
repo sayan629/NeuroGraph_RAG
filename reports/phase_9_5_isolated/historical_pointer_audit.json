@@ -1,0 +1,8 @@
+{
+  "historical_pointer_rows_retained": true,
+  "source_slice_matches": true,
+  "document_withdrawn": true,
+  "snapshot_unpublished": true,
+  "app_historical_resolver_tested": false,
+  "resolver_limit": "Published snapshots only; Phase 9.5 intentionally did not publish the smoke snapshot."
+}

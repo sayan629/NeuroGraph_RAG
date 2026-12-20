@@ -1,0 +1,11 @@
+{
+  "kind": "span",
+  "claim_key": "guam_majority_converted_to_roman_catholicism",
+  "reasoning_step": "Identify the Christian denomination adopted by the majority of Guam population.",
+  "classification": "SUPPORTED",
+  "excerpt": {
+    "start": 406,
+    "end": 471,
+    "quote": "the majority of the population was converted to Roman Catholicism"
+  }
+}
